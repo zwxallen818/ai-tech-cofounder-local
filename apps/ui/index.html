@@ -29,22 +29,29 @@
           </div>
         </aside>
 
-        <section class="app-main">
-          <header class="topbar">
+        <section class="app-main" id="app-main">
+          <header class="topbar" id="home-topbar">
             <h2 id="active-project-name">Manager</h2>
             <div class="topbar-actions">
-              <label>AI 工具</label>
-              <select id="ai-tool-select">
-                <option value="claude-code">Claude Code</option>
-                <option value="open-code">Open Code</option>
-                <option value="codex">Codex</option>
-                <option value="cursor-cli">Cursor CLI</option>
-              </select>
-              <select id="permission-mode-select">
-                <option value="manual-accept">Manual Accept</option>
-                <option value="auto-run">Auto Run</option>
-                <option value="skip-permission">Skip Permission (YOLO)</option>
-              </select>
+              <div id="ai-tool-home-wrap" class="tool-wrap">
+                <label>AI 工具</label>
+                <select id="ai-tool-select">
+                  <option value="claude-code">Claude Code</option>
+                  <option value="open-code">Open Code</option>
+                  <option value="codex">Codex</option>
+                  <option value="cursor-cli">Cursor CLI</option>
+                </select>
+              </div>
+              <div id="perm-home-slot">
+                <div id="perm-wrap" class="tool-wrap">
+                  <label>权限</label>
+                  <select id="permission-mode-select">
+                    <option value="manual-accept">Manual Accept</option>
+                    <option value="auto-run">Auto Run</option>
+                    <option value="skip-permission">Skip Permission (YOLO)</option>
+                  </select>
+                </div>
+              </div>
             </div>
           </header>
 
@@ -78,37 +85,116 @@
 
           <main id="chat-view" class="view hidden">
             <section class="workspace-shell">
-              <header class="workspace-head">
-                <div class="workspace-tabs">
-                  <button class="workspace-chip active">Base</button>
-                  <button class="workspace-chip">main</button>
-                  <button class="workspace-chip">+ 新建工作区</button>
+              <header class="workspace-chrome">
+                <div class="wc-left">
+                  <span class="wc-chip active" id="ws-active-chip">Base</span>
+                  <div class="wc-branch-wrap">
+                    <span class="wc-branch-icon" aria-hidden="true">⑂</span>
+                    <select id="ws-branch-select" class="ws-select" title="当前分支"></select>
+                  </div>
+                  <button type="button" id="btn-new-workspace" class="ws-link-btn">+ 新建工作区</button>
                 </div>
-                <div class="workspace-actions">
-                  <button data-tab="chat" class="tab-btn active">对话</button>
-                  <button data-tab="diff" class="tab-btn">Diff</button>
-                  <button data-tab="kanban" class="tab-btn">任务</button>
+                <div class="wc-center">
+                  <button type="button" data-tab="chat" class="tab-btn active">对话</button>
+                  <button type="button" data-tab="diff" class="tab-btn">Diff</button>
+                  <button type="button" data-tab="kanban" class="tab-btn">任务</button>
+                </div>
+                <div class="wc-right">
+                  <div id="perm-workspace-slot"></div>
+                  <button type="button" class="icon-btn-ghost" id="ws-search-btn" title="搜索">🔍</button>
+                  <button type="button" class="icon-btn-ghost" id="open-verdent-settings-ws" title="设置">⚙</button>
                 </div>
               </header>
 
               <div class="workspace-body">
                 <aside class="task-rail">
-                  <div class="task-rail-title">Base</div>
-                  <button class="task-rail-item active">新建任务</button>
+                  <button type="button" id="btn-new-task" class="task-rail-cta">
+                    <span>新建任务</span>
+                    <kbd class="kbd-hint">⌘N</kbd>
+                  </button>
+                  <div class="task-rail-title" id="task-rail-workspace-label">Base</div>
                   <div id="project-quick-list" class="project-quick-list"></div>
+                  <div class="task-rail-footer">
+                    <span class="rail-icon" title="文件">📄</span>
+                    <span class="rail-icon" title="文件夹">📁</span>
+                  </div>
                 </aside>
 
                 <section class="chat-main">
+                  <div class="chat-main-head">
+                    <h1 class="page-task-title" id="page-task-title">新建任务</h1>
+                  </div>
+
                   <div class="chat-hero" id="chat-hero">
+                    <div class="hero-mark" aria-hidden="true">
+                      <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+                        <path
+                          d="M20 4C14 12 8 18 8 24c0 6 5 10 12 10s12-4 12-10c0-6-6-12-12-20z"
+                          fill="currentColor"
+                          opacity="0.9"
+                        />
+                      </svg>
+                    </div>
                     <div class="hero-logo">Verdent</div>
                     <div class="hero-subtitle">Every great journey begins with a simple idea</div>
                   </div>
 
                   <div id="chat-log" class="chat-log"></div>
                   <div id="session-log" class="session-log"></div>
-                  <div class="chat-input">
-                    <textarea id="chat-message" placeholder="使用 @、命令 或 上传文件(Enter发送)"></textarea>
-                    <button id="send-message">发送</button>
+
+                  <div id="workspace-composer" class="workspace-composer">
+                    <div class="composer-toolbar">
+                      <button type="button" id="composer-attach" class="composer-icon-btn" title="添加图片或文件">
+                        +
+                      </button>
+                      <div class="composer-dd-wrap">
+                        <span class="composer-dd-label">工具</span>
+                        <span id="ai-tool-anchor" class="ai-tool-anchor"></span>
+                      </div>
+                      <div class="composer-dd-wrap">
+                        <span class="composer-dd-label">技能</span>
+                        <select id="composer-skill" class="composer-dd">
+                          <option value="">（未选择）</option>
+                        </select>
+                      </div>
+                      <div class="composer-dd-wrap">
+                        <span class="composer-dd-label">子代理</span>
+                        <select id="composer-subagent" class="composer-dd">
+                          <option value="">（未选择）</option>
+                        </select>
+                      </div>
+                      <div class="composer-dd-wrap composer-dd-grow">
+                        <span class="composer-dd-label">计划</span>
+                        <input type="text" id="composer-plan" class="composer-inline-input" placeholder="可选：本回合关联的计划" />
+                      </div>
+                      <div class="composer-dd-wrap">
+                        <span class="composer-dd-label">技能标签</span>
+                        <input type="text" id="composer-skill-tag" class="composer-inline-input" placeholder="可选" />
+                      </div>
+                    </div>
+                    <textarea
+                      id="chat-message"
+                      rows="4"
+                      placeholder="使用 / 命令，@ 搜索文件（Enter 发送）"
+                    ></textarea>
+                    <div id="attachment-chips" class="attachment-chips"></div>
+                    <div class="composer-footer">
+                      <div class="composer-pills">
+                        <div class="pill-group">
+                          <span class="pill-group-label">模式</span>
+                          <button type="button" class="mode-pill active" data-run-mode="agent">Agent</button>
+                          <button type="button" class="mode-pill" data-run-mode="plan">Plan</button>
+                        </div>
+                        <div class="pill-group">
+                          <span class="pill-group-label">思考</span>
+                          <button type="button" class="think-pill" data-think="low">Low</button>
+                          <button type="button" class="think-pill active" data-think="middle">Middle</button>
+                          <button type="button" class="think-pill" data-think="high">High</button>
+                          <button type="button" class="think-pill" data-think="max">Max</button>
+                        </div>
+                      </div>
+                      <button type="button" id="send-message" class="composer-send">发送</button>
+                    </div>
                   </div>
 
                   <div id="diff-panel" class="hidden panel-lite">
@@ -131,6 +217,7 @@
                   </div>
                 </section>
               </div>
+              <button type="button" id="chat-fab" class="chat-fab" title="对话">💬</button>
             </section>
           </main>
         </section>
@@ -285,6 +372,53 @@
             </div>
           </div>
         </section>
+      </div>
+    </dialog>
+
+    <dialog id="new-workspace-dialog" class="modal-dialog">
+      <div class="modal-shell">
+        <div class="modal-header">
+          <h3>创建新工作区</h3>
+          <button type="button" class="modal-close" id="close-new-workspace" aria-label="关闭">×</button>
+        </div>
+        <p class="modal-desc">
+          工作区是一个具有独立上下文和文件的隔离空间，允许在多个工作区之间并行工作而互不干扰。
+        </p>
+        <label class="modal-label">工作区名称</label>
+        <div class="modal-input-row">
+          <span class="modal-input-icon" aria-hidden="true">⌗</span>
+          <input id="nw-name" type="text" maxlength="100" placeholder="your-workspace-name" />
+          <span id="nw-name-count" class="char-count">0/100</span>
+        </div>
+        <div class="modal-label">创建方式</div>
+        <div class="nw-options">
+          <label class="nw-radio-card">
+            <input type="radio" name="nw-mode" value="branch" checked />
+            <div>
+              <strong>从分支创建</strong>
+              <p class="muted">从现有分支创建工作区，并行开发适合并回主分支。</p>
+              <div class="nw-branch-row">
+                <span>来自该分支</span>
+                <select id="nw-branch-from"></select>
+              </div>
+              <details class="nw-details">
+                <summary>可选 · 添加设置脚本</summary>
+                <textarea id="nw-setup-script" rows="4" placeholder="# pnpm i"></textarea>
+              </details>
+            </div>
+          </label>
+          <label class="nw-radio-card">
+            <input type="radio" name="nw-mode" value="empty" />
+            <div>
+              <strong>创建空白工作区</strong>
+              <p class="muted">从空白工作区开始，不附带代码——适用于无需代码查阅的独立任务。</p>
+            </div>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-ghost" id="nw-cancel">取消</button>
+          <button type="button" class="btn-primary" id="nw-confirm">创建工作区</button>
+        </div>
       </div>
     </dialog>
 

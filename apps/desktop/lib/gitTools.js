@@ -66,6 +66,26 @@ async function getProjectDiff(projectPath) {
   };
 }
 
+async function listBranches(projectPath) {
+  const r = await runGit(projectPath, ["branch", "-a", "--format=%(refname:short)"]);
+  if (!r.ok || !r.stdout.trim()) {
+    return ["main"];
+  }
+  const seen = new Set();
+  const out = [];
+  for (const raw of r.stdout.split("\n")) {
+    let name = raw.trim();
+    if (!name) continue;
+    name = name.replace(/^remotes\/[^/]+\//, "");
+    if (name === "HEAD") continue;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    out.push(name);
+  }
+  return out.length ? out : ["main"];
+}
+
 module.exports = {
-  getProjectDiff
+  getProjectDiff,
+  listBranches
 };

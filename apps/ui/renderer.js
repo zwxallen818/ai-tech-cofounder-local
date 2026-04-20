@@ -3,10 +3,78 @@ const state = {
   activeProjectId: null,
   editingProjectId: null,
   activeTab: "chat",
-  openProjectMenuId: null
+  openProjectMenuId: null,
+  runMode: "agent",
+  thinking: "middle",
+  attachments: []
 };
 
 const $ = (id) => document.getElementById(id);
+
+function basename(p) {
+  const parts = (p || "").split(/[/\\]/);
+  return parts[parts.length - 1] || p;
+}
+
+function workspaceStorageKey() {
+  return state.activeProjectId ? `verdent-ws-${state.activeProjectId}` : null;
+}
+
+function defaultWorkspaceUi() {
+  return {
+    branch: "main",
+    workspaces: [{ id: "base", name: "Base", branch: "main", mode: "branch", setupScript: "" }],
+    activeWorkspaceId: "base"
+  };
+}
+
+function loadWorkspaceUi() {
+  const key = workspaceStorageKey();
+  if (!key) return defaultWorkspaceUi();
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return defaultWorkspaceUi();
+    return { ...defaultWorkspaceUi(), ...JSON.parse(raw) };
+  } catch {
+    return defaultWorkspaceUi();
+  }
+}
+
+function saveWorkspaceUi(ui) {
+  const key = workspaceStorageKey();
+  if (!key) return;
+  localStorage.setItem(key, JSON.stringify(ui));
+}
+
+function getActiveWorkspace(ui) {
+  const list = ui.workspaces || [];
+  const w = list.find((x) => x.id === ui.activeWorkspaceId) || list[0];
+  return w || { id: "base", name: "Base", branch: "main", mode: "branch" };
+}
+
+function applyWorkspaceChrome() {
+  const ui = loadWorkspaceUi();
+  const w = getActiveWorkspace(ui);
+  $("ws-active-chip").textContent = w.name;
+  $("task-rail-workspace-label").textContent = w.name;
+  const branchSel = $("ws-branch-select");
+  if (branchSel && ui.branch && [...branchSel.options].some((o) => o.value === ui.branch)) {
+    branchSel.value = ui.branch;
+  }
+}
+
+function moveGlobalControls(view) {
+  const ai = $("ai-tool-select");
+  const perm = $("perm-wrap");
+  if (!ai || !perm) return;
+  if (view === "home") {
+    $("ai-tool-home-wrap").appendChild(ai);
+    $("perm-home-slot").appendChild(perm);
+  } else {
+    $("ai-tool-anchor").appendChild(ai);
+    $("perm-workspace-slot").appendChild(perm);
+  }
+}
 
 function renderProjectList() {
   const list = $("project-list");
@@ -116,6 +184,7 @@ function renderIntegrations() {
   renderIntegrationList("skill", "skill-list", "skills");
   renderIntegrationList("mcp", "mcp-list", "mcpServers");
   renderIntegrationList("lsp", "lsp-list", "lspServers");
+  renderComposerSkills();
 }
 
 function renderSessions() {
@@ -176,14 +245,15 @@ function renderKanban() {
 
 function setMainTab(tab) {
   state.activeTab = tab;
-  for (const btn of document.querySelectorAll(".tab-btn")) {
+  for (const btn of document.querySelectorAll(".workspace-chrome [data-tab]")) {
     btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
   }
   const chatVisible = tab === "chat";
   $("chat-hero").classList.toggle("hidden", !chatVisible);
   $("chat-log").classList.toggle("hidden", !chatVisible);
   $("session-log").classList.toggle("hidden", !chatVisible);
-  document.querySelector(".chat-input").classList.toggle("hidden", !chatVisible);
+  const composer = $("workspace-composer");
+  if (composer) composer.classList.toggle("hidden", !chatVisible);
   $("diff-panel").classList.toggle("hidden", tab !== "diff");
   $("kanban-panel").classList.toggle("hidden", tab !== "kanban");
   if (tab === "kanban") renderKanban();
@@ -242,11 +312,206 @@ function loadProjectSettings(project) {
 function setView(view) {
   $("home-view").classList.toggle("hidden", view !== "home");
   $("chat-view").classList.toggle("hidden", view !== "chat");
+  $("app-main").classList.toggle("is-chat-view", view === "chat");
+  moveGlobalControls(view);
   if (view === "chat") renderSessions();
+}
+
+async function refreshBranchSelectors() {
+  if (!state.activeProjectId) return;
+  const branches = await window.verdentApi.listBranches(state.activeProjectId);
+  const ws = $("ws-branch-select");
+  const nw = $("nw-branch-from");
+  if (!ws || !nw) return;
+  ws.innerHTML = "";
+  nw.innerHTML = "";
+  for (const b of branches) {
+    ws.add(new Option(b, b));
+    nw.add(new Option(b, b));
+  }
+  const ui = loadWorkspaceUi();
+  const pick = ui.branch && branches.includes(ui.branch) ? ui.branch : branches[0];
+  ws.value = pick;
+  nw.value = pick;
+  ui.branch = pick;
+  saveWorkspaceUi(ui);
+}
+
+function renderComposerSkills() {
+  const sel = $("composer-skill");
+  if (!sel) return;
+  const prev = sel.value;
+  const skills = state.store?.integrations?.skills || [];
+  sel.innerHTML = '<option value="">（未选择）</option>';
+  for (const s of skills) {
+    if (s.enabled === false) continue;
+    const opt = document.createElement("option");
+    opt.value = s.name;
+    opt.textContent = s.name;
+    sel.appendChild(opt);
+  }
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+}
+
+function renderComposerSubagents() {
+  const sel = $("composer-subagent");
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">（未选择）</option>';
+  const built = state.store?.builtInAgents || [];
+  const custom = state.store?.customAgents || [];
+  for (const a of [...built, ...custom]) {
+    const opt = document.createElement("option");
+    const label = `${a.name}`;
+    opt.value = a.name;
+    opt.textContent = label;
+    sel.appendChild(opt);
+  }
+  if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
+}
+
+function renderAttachmentChips() {
+  const host = $("attachment-chips");
+  if (!host) return;
+  host.innerHTML = "";
+  state.attachments.forEach((item, idx) => {
+    const chip = document.createElement("span");
+    chip.className = "attach-chip";
+    chip.innerHTML = `<span>${item.name}</span><button type="button" data-rm-attach="${idx}" aria-label="移除">×</button>`;
+    host.appendChild(chip);
+  });
+}
+
+function collectSendOptions() {
+  const ui = loadWorkspaceUi();
+  const w = getActiveWorkspace(ui);
+  return {
+    branch: $("ws-branch-select")?.value || ui.branch,
+    workspaceName: w.name,
+    runMode: state.runMode,
+    thinkingLevel: state.thinking,
+    selectedTool: $("ai-tool-select")?.value,
+    selectedSkill: $("composer-skill")?.value || "",
+    subAgentHint: $("composer-subagent")?.value || "",
+    planHint: $("composer-plan")?.value.trim() || "",
+    skillHint: $("composer-skill-tag")?.value.trim() || "",
+    attachments: state.attachments.map((a) => a.path)
+  };
+}
+
+function wireWorkspaceChrome() {
+  $("btn-new-workspace").onclick = () => {
+    refreshBranchSelectors().then(() => {
+      $("nw-name").value = "";
+      $("nw-name-count").textContent = "0/100";
+      $("nw-setup-script").value = "";
+      document.querySelector('input[name="nw-mode"][value="branch"]').checked = true;
+      $("new-workspace-dialog").showModal();
+    });
+  };
+  $("close-new-workspace").onclick = () => $("new-workspace-dialog").close();
+  $("nw-cancel").onclick = () => $("new-workspace-dialog").close();
+  $("nw-name").oninput = (e) => {
+    $("nw-name-count").textContent = `${e.target.value.length}/100`;
+  };
+  $("nw-confirm").onclick = () => {
+    const name = $("nw-name").value.trim() || "workspace";
+    const mode = document.querySelector('input[name="nw-mode"]:checked')?.value || "branch";
+    const ui = loadWorkspaceUi();
+    const id = `ws_${Date.now()}`;
+    const branchFrom = $("nw-branch-from").value;
+    const setupScript = $("nw-setup-script").value.trim();
+    ui.workspaces.push({
+      id,
+      name: name.slice(0, 100),
+      branch: branchFrom,
+      mode,
+      setupScript
+    });
+    ui.activeWorkspaceId = id;
+    if (mode === "branch") ui.branch = branchFrom;
+    saveWorkspaceUi(ui);
+    applyWorkspaceChrome();
+    $("new-workspace-dialog").close();
+  };
+  $("ws-branch-select").onchange = () => {
+    const ui = loadWorkspaceUi();
+    ui.branch = $("ws-branch-select").value;
+    saveWorkspaceUi(ui);
+  };
+  $("open-verdent-settings-ws").onclick = () => $("verdent-settings-dialog").showModal();
+  $("ws-search-btn").onclick = () => $("chat-message").focus();
+  $("chat-fab").onclick = () => $("chat-message").focus();
+  $("btn-new-task").onclick = () => {
+    $("page-task-title").textContent = "新建任务";
+    $("chat-message").focus();
+  };
+  $("composer-attach").onclick = async () => {
+    const paths = await window.verdentApi.pickFiles({});
+    if (!paths?.length) return;
+    for (const p of paths) {
+      state.attachments.push({ path: p, name: basename(p) });
+    }
+    renderAttachmentChips();
+  };
+  $("attachment-chips").onclick = (e) => {
+    const idx = e.target.getAttribute("data-rm-attach");
+    if (idx == null) return;
+    state.attachments.splice(Number(idx), 1);
+    renderAttachmentChips();
+  };
+  for (const btn of document.querySelectorAll("[data-run-mode]")) {
+    btn.onclick = () => {
+      state.runMode = btn.getAttribute("data-run-mode");
+      for (const b of document.querySelectorAll("[data-run-mode]")) {
+        b.classList.toggle("active", b.getAttribute("data-run-mode") === state.runMode);
+      }
+    };
+  }
+  for (const btn of document.querySelectorAll("[data-think]")) {
+    btn.onclick = () => {
+      state.thinking = btn.getAttribute("data-think");
+      for (const b of document.querySelectorAll("[data-think]")) {
+        b.classList.toggle("active", b.getAttribute("data-think") === state.thinking);
+      }
+    };
+  }
+  $("chat-message").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      $("send-message").click();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+      const chatOpen = !$("chat-view").classList.contains("hidden");
+      if (chatOpen) {
+        e.preventDefault();
+        $("btn-new-task").click();
+      }
+    }
+  });
 }
 
 function currentProject() {
   return (state.store.projects || []).find((p) => p.id === state.activeProjectId);
+}
+
+async function enterProject(projectId) {
+  state.activeProjectId = projectId;
+  state.attachments = [];
+  renderAttachmentChips();
+  const p = currentProject();
+  $("active-project-name").textContent = p ? p.name : "未选择项目";
+  setView("chat");
+  await refreshBranchSelectors();
+  applyWorkspaceChrome();
+  renderComposerSubagents();
+  renderComposerSkills();
+  const history = await window.verdentApi.getChatHistory(projectId);
+  renderChatHistory(history);
+  setMainTab("chat");
+  renderSessions();
 }
 
 function addChatLog(text) {
@@ -264,6 +529,8 @@ async function boot() {
   renderAgents();
   renderIntegrations();
   renderSessions();
+  moveGlobalControls("home");
+  wireWorkspaceChrome();
 
   $("go-home").onclick = () => setView("home");
   $("open-verdent-settings").onclick = () => $("verdent-settings-dialog").showModal();
@@ -271,7 +538,7 @@ async function boot() {
   for (const item of document.querySelectorAll(".settings-nav-item[data-settings-target]")) {
     item.onclick = () => setSettingsPanel(item.getAttribute("data-settings-target"));
   }
-  for (const btn of document.querySelectorAll(".tab-btn")) {
+  for (const btn of document.querySelectorAll(".workspace-chrome [data-tab]")) {
     btn.onclick = () => setMainTab(btn.getAttribute("data-tab"));
   }
 
@@ -298,13 +565,7 @@ async function boot() {
     const cardDelete = evt.target.getAttribute("data-card-delete");
 
     if (open) {
-      state.activeProjectId = open;
-      const p = currentProject();
-      $("active-project-name").textContent = p ? p.name : "未选择项目";
-      setView("chat");
-      const history = await window.verdentApi.getChatHistory(open);
-      renderChatHistory(history);
-      setMainTab("chat");
+      await enterProject(open);
       return;
     }
 
@@ -336,13 +597,7 @@ async function boot() {
   $("project-quick-list").onclick = async (evt) => {
     const open = evt.target.getAttribute("data-open-quick") || evt.target.closest("[data-open-quick]")?.getAttribute("data-open-quick");
     if (!open) return;
-    state.activeProjectId = open;
-    const p = currentProject();
-    $("active-project-name").textContent = p ? p.name : "未选择项目";
-    setView("chat");
-    const history = await window.verdentApi.getChatHistory(open);
-    renderChatHistory(history);
-    setMainTab("chat");
+    await enterProject(open);
   };
 
   $("custom-agent-list").onclick = async (evt) => {
@@ -350,6 +605,7 @@ async function boot() {
     if (!id) return;
     state.store = await window.verdentApi.deleteAgent(id);
     renderAgents();
+    renderComposerSubagents();
   };
 
   document.body.addEventListener("click", (evt) => {
@@ -430,6 +686,7 @@ async function boot() {
     $("agent-desc").value = "";
     $("agent-prompt").value = "";
     renderAgents();
+    renderComposerSubagents();
   };
 
   $("send-message").onclick = async () => {
@@ -439,10 +696,12 @@ async function boot() {
       addChatLog("系统：请先从项目列表进入一个项目再聊天。");
       return;
     }
+    const options = collectSendOptions();
     addChatLog(`你：${msg}`);
     const result = await window.verdentApi.sendChat({
       projectId: state.activeProjectId,
-      message: msg
+      message: msg,
+      options
     });
     addChatLog(
       `编排器：路由到 ${result.route.agent}（置信度 ${result.route.confidence.toFixed(2)}）`
@@ -453,6 +712,8 @@ async function boot() {
     renderChatHistory(history);
     renderSessions();
     $("chat-message").value = "";
+    state.attachments = [];
+    renderAttachmentChips();
   };
 
   $("refresh-diff").onclick = async () => {

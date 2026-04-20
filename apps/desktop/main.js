@@ -4,7 +4,7 @@ const path = require("node:path");
 const { routeMessage } = require("./lib/orchestrator");
 const { runAiTool } = require("./lib/cliAdapters");
 const { buildIndexSummary } = require("./lib/indexer");
-const { getProjectDiff } = require("./lib/gitTools");
+const { getProjectDiff, listBranches } = require("./lib/gitTools");
 
 const STORE_FILE = "local-state.json";
 
@@ -236,6 +236,36 @@ ipcMain.handle("dialog:pickFolder", async () => {
   return result.filePaths[0];
 });
 
+ipcMain.handle("dialog:pickFiles", async (_evt, options = {}) => {
+  const result = await dialog.showOpenDialog({
+    properties: ["openFile", "multiSelections"],
+    filters: options.filters || [
+      { name: "Images", extensions: ["png", "jpg", "jpeg", "gif", "webp"] },
+      { name: "All", extensions: ["*"] }
+    ]
+  });
+  if (result.canceled || result.filePaths.length === 0) return [];
+  return result.filePaths;
+});
+
+function buildPromptWithContext(message, opts = {}) {
+  const lines = [];
+  if (opts.branch) lines.push(`[Branch: ${opts.branch}]`);
+  if (opts.workspaceName) lines.push(`[Workspace: ${opts.workspaceName}]`);
+  if (opts.runMode) lines.push(`[RunMode: ${opts.runMode}]`);
+  if (opts.thinkingLevel) lines.push(`[Thinking: ${opts.thinkingLevel}]`);
+  if (opts.selectedTool) lines.push(`[AI-Tool: ${opts.selectedTool}]`);
+  if (opts.selectedSkill) lines.push(`[Skill: ${opts.selectedSkill}]`);
+  if (opts.subAgentHint) lines.push(`[SubAgent: ${opts.subAgentHint}]`);
+  if (opts.planHint) lines.push(`[Plan: ${opts.planHint}]`);
+  if (opts.skillHint) lines.push(`[SkillTag: ${opts.skillHint}]`);
+  if (opts.attachments?.length) {
+    lines.push(`[Attachments: ${opts.attachments.join(" | ")}]`);
+  }
+  lines.push(message);
+  return lines.join("\n");
+}
+
 ipcMain.handle("setting:setAiTool", async (_evt, tool) => {
   const state = ensureStateShape(readState());
   state.settings.selectedAiTool = tool;
@@ -286,14 +316,21 @@ ipcMain.handle("chat:send", async (_evt, payload) => {
     };
   }
 
+  const opts = payload.options || {};
+  const expandedMessage = buildPromptWithContext(payload.message, opts);
   const route = routeMessage(payload.message, state.customAgents);
   const chatSession = ensureChatSession(state, payload.projectId || "global");
   chatSession.tool = state.settings.selectedAiTool;
-  chatSession.turns.push({ role: "user", content: payload.message, createdAt: new Date().toISOString() });
+  chatSession.turns.push({
+    role: "user",
+    content: payload.message,
+    meta: opts,
+    createdAt: new Date().toISOString()
+  });
 
   const toolResult = await runAiTool(
     state.settings.selectedAiTool,
-    payload.message,
+    expandedMessage,
     chatSession.turns
   );
   const assistantText =
@@ -309,7 +346,7 @@ ipcMain.handle("chat:send", async (_evt, payload) => {
     type: "chat",
     projectId: payload.projectId || null,
     createdAt: new Date().toISOString(),
-    detail: `Agent=${route.agent}; Tool=${state.settings.selectedAiTool}; Mode=${toolResult.mode}`,
+    detail: `Agent=${route.agent}; Tool=${state.settings.selectedAiTool}; Mode=${toolResult.mode}; Run=${opts.runMode || "agent"}; Think=${opts.thinkingLevel || "middle"}`,
     message: payload.message
   };
   state.sessions.unshift(entry);
@@ -337,6 +374,14 @@ ipcMain.handle("project:diff", async (_evt, projectId) => {
   }
   const root = project.workspacePath || project.folderPath;
   return getProjectDiff(root);
+});
+
+ipcMain.handle("project:listBranches", async (_evt, projectId) => {
+  const state = ensureStateShape(readState());
+  const project = state.projects.find((item) => item.id === projectId);
+  if (!project) return ["main"];
+  const root = project.workspacePath || project.folderPath;
+  return listBranches(root);
 });
 
 ipcMain.handle("task:create", async (_evt, payload) => {
