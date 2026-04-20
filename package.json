@@ -1,0 +1,38 @@
+{
+  "name": "ai-tech-cofounder-local",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first AI cofounder desktop app MVP",
+  "main": "apps/desktop/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "electron .",
+    "start": "electron .",
+    "lint": "echo \"No linter configured yet\"",
+    "test": "node scripts/verify-features.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "agent:loop": "node scripts/agent-loop.mjs",
+    "package:mac": "electron-builder --mac --dir"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^25.1.8",
+    "playwright": "^1.55.1"
+  },
+  "build": {
+    "appId": "ai.verdent.cofounder.local",
+    "productName": "Verdent Local Cofounder",
+    "files": [
+      "apps/**/*",
+      "scripts/**/*",
+      "features.json",
+      "ROADMAP.md",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dir"
+      ]
+    }
+  }
+}

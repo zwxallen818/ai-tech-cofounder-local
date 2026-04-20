@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI技术联合创始人平台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <main class="app-shell">
+        <aside class="app-left-nav">
+          <div class="brand-block">
+            <h1>Verdent</h1>
+            <p>本地 AI 技术合伙人</p>
+          </div>
+          <div class="left-card">
+            <div class="left-card-title">Manager</div>
+            <div class="left-card-desc">看这个项目是干什么用的</div>
+            <div class="left-card-meta">1天前</div>
+          </div>
+          <div class="left-section-title">频道</div>
+          <button class="ghost-item">链接 Slack</button>
+          <button class="ghost-item">链接 Telegram</button>
+          <button class="ghost-item">链接 Feishu</button>
+          <div class="left-bottom-actions">
+            <button id="go-home" class="ghost-item">项目列表</button>
+            <button id="open-verdent-settings" class="ghost-item">Verdent 设置</button>
+          </div>
+        </aside>
+
+        <section class="app-main">
+          <header class="topbar">
+            <h2 id="active-project-name">Manager</h2>
+            <div class="topbar-actions">
+              <label>AI 工具</label>
+              <select id="ai-tool-select">
+                <option value="claude-code">Claude Code</option>
+                <option value="open-code">Open Code</option>
+                <option value="codex">Codex</option>
+                <option value="cursor-cli">Cursor CLI</option>
+              </select>
+              <select id="permission-mode-select">
+                <option value="manual-accept">Manual Accept</option>
+                <option value="auto-run">Auto Run</option>
+                <option value="skip-permission">Skip Permission (YOLO)</option>
+              </select>
+            </div>
+          </header>
+
+          <main id="home-view" class="view">
+            <section class="home-hub">
+              <div class="chat-hero">
+                <div class="hero-logo">Verdent</div>
+                <div class="hero-subtitle">Every great journey begins with a simple idea</div>
+              </div>
+
+              <div class="home-composer">
+                <div class="home-composer-title">选择基础项目</div>
+                <div class="project-create">
+                  <input id="project-name" placeholder="项目名称" />
+                  <input id="project-folder" placeholder="项目文件夹路径" />
+                  <button id="pick-folder">选择文件夹</button>
+                  <button id="add-project">创建项目</button>
+                </div>
+              </div>
+
+              <div class="home-list-head">
+                <div class="home-list-tabs">
+                  <button class="tab-btn active">项目</button>
+                  <button class="tab-btn">任务</button>
+                </div>
+                <button class="icon-btn">🔍</button>
+              </div>
+              <div id="project-list" class="project-list modern"></div>
+            </section>
+          </main>
+
+          <main id="chat-view" class="view hidden">
+            <section class="workspace-shell">
+              <header class="workspace-head">
+                <div class="workspace-tabs">
+                  <button class="workspace-chip active">Base</button>
+                  <button class="workspace-chip">main</button>
+                  <button class="workspace-chip">+ 新建工作区</button>
+                </div>
+                <div class="workspace-actions">
+                  <button data-tab="chat" class="tab-btn active">对话</button>
+                  <button data-tab="diff" class="tab-btn">Diff</button>
+                  <button data-tab="kanban" class="tab-btn">任务</button>
+                </div>
+              </header>
+
+              <div class="workspace-body">
+                <aside class="task-rail">
+                  <div class="task-rail-title">Base</div>
+                  <button class="task-rail-item active">新建任务</button>
+                  <div id="project-quick-list" class="project-quick-list"></div>
+                </aside>
+
+                <section class="chat-main">
+                  <div class="chat-hero" id="chat-hero">
+                    <div class="hero-logo">Verdent</div>
+                    <div class="hero-subtitle">Every great journey begins with a simple idea</div>
+                  </div>
+
+                  <div id="chat-log" class="chat-log"></div>
+                  <div id="session-log" class="session-log"></div>
+                  <div class="chat-input">
+                    <textarea id="chat-message" placeholder="使用 @、命令 或 上传文件(Enter发送)"></textarea>
+                    <button id="send-message">发送</button>
+                  </div>
+
+                  <div id="diff-panel" class="hidden panel-lite">
+                    <button id="refresh-diff">刷新 Diff</button>
+                    <pre id="diff-summary" class="pre-box"></pre>
+                    <pre id="diff-content" class="pre-box large"></pre>
+                  </div>
+
+                  <div id="kanban-panel" class="hidden panel-lite">
+                    <div class="task-create">
+                      <input id="task-title" placeholder="任务标题" />
+                      <select id="task-priority">
+                        <option value="high">high</option>
+                        <option value="medium" selected>medium</option>
+                        <option value="low">low</option>
+                      </select>
+                      <button id="add-task">添加任务</button>
+                    </div>
+                    <div id="kanban-columns" class="kanban-columns"></div>
+                  </div>
+                </section>
+              </div>
+            </section>
+          </main>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="project-settings-dialog">
+      <div class="settings-shell">
+        <aside class="settings-nav">
+          <h3>项目设置</h3>
+          <p id="project-settings-name">-</p>
+          <button class="settings-nav-item active" data-project-settings-target="basic">基本信息</button>
+          <button class="settings-nav-item" data-project-settings-target="rules">项目规则</button>
+          <button class="settings-nav-item" data-project-settings-target="workspace">工作区</button>
+          <button class="settings-nav-item" data-project-settings-target="index">索引</button>
+        </aside>
+        <section class="settings-content">
+          <div class="settings-header">
+            <h3 id="project-settings-title">基本信息</h3>
+            <button id="close-project-settings">关闭</button>
+          </div>
+
+          <div data-project-settings-panel="basic">
+            <div class="settings-card">
+              <h4>基本信息</h4>
+              <label>项目名称</label>
+              <input id="ps-name" placeholder="项目名称" />
+              <label>项目路径</label>
+              <input id="ps-folder" placeholder="项目路径" />
+              <div class="danger-zone">
+                <h5>危险区域</h5>
+                <p>删除项目仅移除工具内配置，不会删除你的源代码文件。</p>
+                <button id="delete-project-danger">删除此项目</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-project-settings-panel="rules" class="hidden">
+            <div class="settings-card">
+              <h4>项目规则</h4>
+              <label>AGENTS.md</label>
+              <textarea id="ps-rules" rows="12" placeholder="# Sample AGENTS.md file"></textarea>
+              <div class="dialog-actions">
+                <button id="save-rules-btn">保存 AGENTS.md</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-project-settings-panel="workspace" class="hidden">
+            <div class="settings-card">
+              <h4>工作区</h4>
+              <label>工作区文件夹</label>
+              <input id="ps-workspace" placeholder="worktrees" />
+              <label>设置脚本</label>
+              <textarea id="ps-script" rows="8" placeholder="# 安装依赖&#10;pnpm i&#10;pnpm run build"></textarea>
+              <div class="dialog-actions">
+                <button id="save-workspace-btn">保存工作区设置</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-project-settings-panel="index" class="hidden">
+            <div class="settings-card">
+              <h4>代码库索引</h4>
+              <p id="ps-index-summary">尚未索引</p>
+              <div class="dialog-actions">
+                <button id="run-index">开始索引</button>
+                <button id="refresh-index-btn">刷新状态</button>
+              </div>
+              <label class="switch-line">
+                <input id="ps-auto-index" type="checkbox" checked />
+                <span>自动更新</span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="verdent-settings-dialog">
+      <div class="settings-shell">
+        <aside class="settings-nav">
+          <h3>Verdent 设置</h3>
+          <p>应用偏好</p>
+          <button class="settings-nav-item">通用</button>
+          <button class="settings-nav-item">模型</button>
+          <button class="settings-nav-item">集成</button>
+          <button class="settings-nav-item">权限</button>
+          <button class="settings-nav-item active" data-settings-target="agents">子代理</button>
+          <button class="settings-nav-item" data-settings-target="skills">技能</button>
+          <button class="settings-nav-item" data-settings-target="mcp">MCP</button>
+          <button class="settings-nav-item" data-settings-target="lsp">LSP</button>
+        </aside>
+        <section class="settings-content">
+          <div class="settings-header">
+            <h3 id="settings-title">子代理</h3>
+            <button id="close-verdent-settings">关闭</button>
+          </div>
+
+          <div data-settings-panel="agents">
+            <div class="settings-card">
+              <h4>内置子代理</h4>
+              <ul id="builtin-agent-list"></ul>
+            </div>
+            <div class="settings-card">
+              <h4>自定义子代理</h4>
+              <ul id="custom-agent-list"></ul>
+              <div class="agent-form-grid">
+                <input id="agent-name" placeholder="名称" />
+                <input id="agent-model" placeholder="模型" />
+                <input id="agent-desc" placeholder="描述" />
+                <textarea id="agent-prompt" placeholder="提示词"></textarea>
+                <button id="create-agent">添加子代理</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-settings-panel="skills" class="hidden">
+            <div class="settings-card">
+              <h4>技能</h4>
+              <ul id="skill-list"></ul>
+              <div class="integration-form">
+                <input id="skill-name" placeholder="Skill 名称" />
+                <input id="skill-command" placeholder="Skill 命令" />
+                <button id="add-skill">添加技能</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-settings-panel="mcp" class="hidden">
+            <div class="settings-card">
+              <h4>MCP</h4>
+              <ul id="mcp-list"></ul>
+              <div id="mcp-empty-state" class="empty-state hidden">未配置MCP服务器</div>
+              <div class="integration-form">
+                <input id="mcp-name" placeholder="MCP 名称" />
+                <input id="mcp-command" placeholder="启动命令/URL" />
+                <button id="add-mcp">添加MCP服务器</button>
+              </div>
+            </div>
+          </div>
+
+          <div data-settings-panel="lsp" class="hidden">
+            <div class="settings-card">
+              <h4>LSP</h4>
+              <ul id="lsp-list"></ul>
+              <div class="integration-form">
+                <input id="lsp-name" placeholder="LSP 名称" />
+                <input id="lsp-command" placeholder="LSP 启动命令" />
+                <button id="add-lsp">添加 LSP</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

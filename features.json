@@ -1,0 +1,123 @@
+{
+  "metadata": {
+    "project": "AI技术联合创始人平台",
+    "phase": "MVP",
+    "updatedAt": "2026-04-20"
+  },
+  "features": [
+    {
+      "id": "m1-home-project-list",
+      "category": "desktop",
+      "description": "首页展示项目列表",
+      "passes": true
+    },
+    {
+      "id": "m1-add-project-folder",
+      "category": "desktop",
+      "description": "支持添加本地项目文件夹",
+      "passes": true
+    },
+    {
+      "id": "m1-project-settings-delete",
+      "category": "desktop",
+      "description": "项目支持设置和删除",
+      "passes": true
+    },
+    {
+      "id": "m1-update-project-workspace",
+      "category": "desktop",
+      "description": "设置可修改项目工作区路径",
+      "passes": true
+    },
+    {
+      "id": "m1-run-project-indexing",
+      "category": "desktop",
+      "description": "设置可触发项目代码索引",
+      "passes": true
+    },
+    {
+      "id": "m1-enter-chat-page",
+      "category": "desktop",
+      "description": "进入项目后展示大聊天界面",
+      "passes": true
+    },
+    {
+      "id": "m1-ai-tool-selection",
+      "category": "agent",
+      "description": "聊天设置支持Claude Code/Open Code/Codex/Cursor CLI",
+      "passes": true
+    },
+    {
+      "id": "m1-built-in-subagents",
+      "category": "agent",
+      "description": "展示内置子代理",
+      "passes": true
+    },
+    {
+      "id": "m1-custom-subagent-create",
+      "category": "agent",
+      "description": "支持创建自定义子代理（名称、模型、描述、提示词）",
+      "passes": true
+    },
+    {
+      "id": "m2-orchestrator-routing",
+      "category": "agent",
+      "description": "主代理按意图路由到子代理",
+      "passes": true
+    },
+    {
+      "id": "m3-skill-management",
+      "category": "integration",
+      "description": "支持 Skill 添加与管理",
+      "passes": true
+    },
+    {
+      "id": "m3-mcp-management",
+      "category": "integration",
+      "description": "支持 MCP Server 添加与管理",
+      "passes": true
+    },
+    {
+      "id": "m3-lsp-management",
+      "category": "integration",
+      "description": "支持 LSP 服务管理",
+      "passes": true
+    },
+    {
+      "id": "m4-packaging-release",
+      "category": "release",
+      "description": "完成打包并输出安装包",
+      "passes": true
+    },
+    {
+      "id": "m5-cli-session-management",
+      "category": "enhancement",
+      "description": "各AI CLI具备项目级会话上下文管理",
+      "passes": true
+    },
+    {
+      "id": "m5-diff-view",
+      "category": "enhancement",
+      "description": "项目内置Git Diff视图（摘要+内容）",
+      "passes": true
+    },
+    {
+      "id": "m5-kanban-board",
+      "category": "enhancement",
+      "description": "任务看板支持创建与状态流转",
+      "passes": true
+    },
+    {
+      "id": "m5-permission-modes",
+      "category": "enhancement",
+      "description": "支持Manual/Auto/YOLO权限模式并拦截危险命令",
+      "passes": true
+    },
+    {
+      "id": "m5-e2e-automation",
+      "category": "enhancement",
+      "description": "提供E2E自动化脚本覆盖关键用户流程",
+      "passes": true
+    }
+  ]
+}
